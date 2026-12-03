@@ -41,7 +41,7 @@ func (h *AuthHandler) ShowLogin(c *fiber.Ctx) error {
 			return c.Redirect("/inbox")
 		}
 	}
-	return c.Render("login", fiber.Map{
+	return Render(c, "login", fiber.Map{
 		"OAuth2Enabled": h.config.OAuth2.Enabled,
 	})
 }
@@ -50,15 +50,15 @@ func (h *AuthHandler) ShowLogin(c *fiber.Ctx) error {
 func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 	sess, err := h.store.Get(c)
 	if err != nil {
-		return c.Status(500).SendString("Session error")
+		return c.Status(500).SendString(T(c, "session_error"))
 	}
 
 	email := strings.TrimSpace(c.FormValue("email"))
 	password := strings.TrimSpace(c.FormValue("password"))
 
 	if email == "" || password == "" {
-		return c.Status(400).Render("login", fiber.Map{
-			"Error": "Email and password are required",
+		return Render(c.Status(400), "login", fiber.Map{
+			"Error": T(c, "email_and_password_required"),
 			"Email": email,
 		})
 	}
@@ -70,8 +70,8 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 		username = api.GetUsernameFromEmail(email)
 	}
 	if username == "" {
-		return c.Status(400).Render("login", fiber.Map{
-			"Error": "Invalid email format",
+		return Render(c.Status(400), "login", fiber.Map{
+			"Error": T(c, "invalid_email_format"),
 			"Email": email,
 		})
 	}
@@ -84,8 +84,8 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 		h.config.IMAP.TLS,
 	)
 	if err != nil {
-		return c.Status(401).Render("login", fiber.Map{
-			"Error": "Invalid credentials or server error",
+		return Render(c.Status(401), "login", fiber.Map{
+			"Error": T(c, "invalid_credentials"),
 			"Email": email,
 		})
 	}
@@ -93,24 +93,24 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 
 	userCacheFolder := filepath.Join(h.config.Cache.Folder, api.SanitizeUsername(username))
 	if err := h.ensureUserCacheFolder(userCacheFolder); err != nil {
-		return c.Status(500).Render("login", fiber.Map{
-			"Error": "Server error occurred during setup",
+		return Render(c.Status(500), "login", fiber.Map{
+			"Error": T(c, "server_error_occurred_during_setup"),
 			"Email": email,
 		})
 	}
 
 	token, err := api.GenerateToken(username, email, h.config.JWT.Secret)
 	if err != nil {
-		return c.Status(500).Render("login", fiber.Map{
-			"Error": "Failed to create authentication token",
+		return Render(c.Status(500), "login", fiber.Map{
+			"Error": T(c, "failed_to_create_authentication_token"),
 			"Email": email,
 		})
 	}
 
 	encryptedCreds, err := api.EncryptJSON(&api.Credentials{Email: email, Password: password}, h.config.Encryption.Key)
 	if err != nil {
-		return c.Status(500).Render("login", fiber.Map{
-			"Error": "Failed to secure credentials",
+		return Render(c.Status(500), "login", fiber.Map{
+			"Error": T(c, "failed_to_secure_credentials"),
 			"Email": email,
 		})
 	}
@@ -123,8 +123,8 @@ func (h *AuthHandler) HandleLogin(c *fiber.Ctx) error {
 	sess.SetExpiry(24 * 60 * 60 * time.Second)
 
 	if err := sess.Save(); err != nil {
-		return c.Status(500).Render("login", fiber.Map{
-			"Error": "Failed to create session",
+		return Render(c.Status(500), "login", fiber.Map{
+			"Error": T(c, "failed_to_create_session"),
 			"Email": email,
 		})
 	}
@@ -158,7 +158,7 @@ func (h *AuthHandler) HandleLogout(c *fiber.Ctx) error {
 	}
 
 	if err := sess.Destroy(); err != nil {
-		return c.Status(500).SendString("Error during logout")
+		return c.Status(500).SendString(T(c, "error_during_logout"))
 	}
 
 	// HTMX callers: use the HX-Redirect response header so the client performs
@@ -299,12 +299,12 @@ func (h *AuthHandler) CreateIMAPClient(c *fiber.Ctx) (api.MailClient, error) {
 // Only available when [demo] enabled = true in config.toml.
 func (h *AuthHandler) HandleDemoLogin(c *fiber.Ctx) error {
 	if !h.config.Demo.Enabled {
-		return c.Status(404).SendString("Demo mode is not enabled")
+		return c.Status(404).SendString(T(c, "demo_mode_not_enabled"))
 	}
 
 	sess, err := h.store.Get(c)
 	if err != nil {
-		return c.Status(500).SendString("Session error")
+		return c.Status(500).SendString(T(c, "session_error"))
 	}
 
 	email := h.config.Demo.Email
@@ -330,7 +330,7 @@ func (h *AuthHandler) HandleDemoLogin(c *fiber.Ctx) error {
 
 	token, err := api.GenerateToken(username, email, h.config.JWT.Secret)
 	if err != nil {
-		return c.Status(500).SendString("Failed to create token")
+		return c.Status(500).SendString(T(c, "failed_to_create_token"))
 	}
 
 	sess.Set("authenticated", true)
@@ -341,7 +341,7 @@ func (h *AuthHandler) HandleDemoLogin(c *fiber.Ctx) error {
 	sess.SetExpiry(24 * 60 * 60 * time.Second)
 
 	if err := sess.Save(); err != nil {
-		return c.Status(500).SendString("Failed to create session")
+		return c.Status(500).SendString(T(c, "failed_to_create_session"))
 	}
 
 	return c.Redirect("/inbox")

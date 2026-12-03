@@ -11,6 +11,7 @@ import (
 	"lilmail/handlers/api"
 	"lilmail/handlers/jsonapi"
 	"lilmail/handlers/web"
+	"lilmail/i18n"
 	"lilmail/storage"
 	"log"
 	"net/http"
@@ -177,9 +178,25 @@ func main() {
 	// white-space: pre-wrap CSS on the container, so we only inject anchors.
 	engine.AddFunc("linkify", linkifyText)
 
-	// Date formatting function
-	engine.AddFunc("formatDate", func(t time.Time) string {
-		return t.Format("Jan 02, 2006 15:04")
+	// Date formatting function. The second argument is the UI language; in
+	// Simplified Chinese, recent dates render as 今天/昨天/前天.
+	engine.AddFunc("formatDate", func(t time.Time, lang string) string {
+		return i18n.FormatDate(lang, t)
+	})
+	engine.AddFunc("formatDateOnly", func(t time.Time, lang string) string {
+		return i18n.FormatDateOnly(lang, t)
+	})
+	engine.AddFunc("weekdayShort", func(w time.Weekday, lang string) string {
+		return i18n.WeekdayShort(lang, w)
+	})
+	engine.AddFunc("weekdayLong", func(w time.Weekday, lang string) string {
+		return i18n.WeekdayLong(lang, w)
+	})
+	engine.AddFunc("monthShort", func(m time.Month, lang string) string {
+		return i18n.MonthShort(lang, m)
+	})
+	engine.AddFunc("monthName", func(m time.Month, lang string) string {
+		return i18n.MonthName(lang, m)
 	})
 
 	// File size formatting function. Accepts int (models.Attachment.Size) — the
@@ -256,10 +273,13 @@ func main() {
 			}
 
 			// Render error page for regular requests
-			return c.Status(code).Render("error", fiber.Map{
+			if rerr := web.Render(c.Status(code), "error", fiber.Map{
 				"Error": err.Error(),
 				"Code":  code,
-			})
+			}); rerr != nil {
+				return c.Status(code).SendString(web.T(c, "something_went_wrong"))
+			}
+			return nil
 		},
 	})
 
@@ -274,6 +294,9 @@ func main() {
 		}
 		return c.Next()
 	})
+
+	// i18n: resolve UI language per request (?lang=, cookie, Accept-Language).
+	app.Use(web.I18nMiddleware(config.I18N.Supported, config.I18N.DefaultLang, config.Server.SecureCookies))
 
 	// Serve embedded assets
 	assetsSub, err := fs.Sub(assetsFS, "assets")
@@ -298,7 +321,12 @@ func main() {
 		c.Set("Content-Type", "application/javascript; charset=utf-8")
 		c.Set("Cache-Control", "no-cache")
 		c.Set("Service-Worker-Allowed", "/") // Allow SW to control the full origin.
-		return c.Send(swBytes)
+		lang, _ := c.Locals("lang").(string)
+		if lang == "" {
+			lang = i18n.DefaultLang
+		}
+		prefix := "self.__LILMAIL_I18N = " + string(i18n.JSJSON(lang)) + ";\n"
+		return c.Send(append([]byte(prefix), swBytes...))
 	})
 
 	// Third-party notices. lilmail redistributes MIT/BSD/ISC/Apache-2.0 code
@@ -354,10 +382,26 @@ func main() {
 			return c.IP()
 		},
 		LimitReached: func(c *fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).Render("login", fiber.Map{
-				"Error": "Too many login attempts. Please wait and try again.",
+			return web.Render(c.Status(fiber.StatusTooManyRequests), "login", fiber.Map{
+				"Error": web.T(c, "too_many_login_attempts"),
 			})
 		},
+	})
+
+	app.Get("/lang", func(c *fiber.Ctx) error {
+		sup := config.I18N.Supported
+		if len(sup) == 0 {
+			sup = []string{"en", "zh-CN"}
+		}
+		code := c.Query("code")
+		if code == "" {
+			code = c.Query("lang")
+		}
+		if n, ok := i18n.NormalizeWithSupported(code, sup); ok {
+			c.Cookie(&fiber.Cookie{Name: "lang", Value: n, Path: "/", SameSite: "Lax", Secure: config.Server.SecureCookies, HTTPOnly: true})
+		}
+		target := safeLangRedirect(c.Get("Referer"), c.Hostname())
+		return c.Redirect(target, fiber.StatusFound)
 	})
 
 	// Public routes
@@ -571,8 +615,8 @@ func main() {
 			email, _ := c.Locals("email").(string)
 			sess, _ := store.Get(c)
 			token, _ := sess.Get("token").(string)
-			return c.Render("settings", fiber.Map{
-				"Title":           "Settings",
+			return web.Render(c, "settings", fiber.Map{
+				"Title":           web.T(c, "settings"),
 				"Username":        username,
 				"Email":           email,
 				"Token":           token,
@@ -597,8 +641,8 @@ func main() {
 				"error": "Not Found",
 			})
 		}
-		return c.Status(404).Render("error", fiber.Map{
-			"Error": "Page not found",
+		return web.Render(c.Status(404), "error", fiber.Map{
+			"Error": web.T(c, "page_not_found"),
 			"Code":  404,
 		})
 	})

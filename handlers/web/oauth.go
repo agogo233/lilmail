@@ -15,17 +15,17 @@ import (
 // user to the provider's authorization endpoint.
 func (h *AuthHandler) HandleOAuthLogin(c *fiber.Ctx) error {
 	if !h.config.OAuth2.Enabled {
-		return c.Status(404).SendString("OAuth2 is not enabled")
+		return c.Status(404).SendString(T(c, "oauth2_not_enabled"))
 	}
 
 	sess, err := h.store.Get(c)
 	if err != nil {
-		return c.Status(500).SendString("Session error")
+		return c.Status(500).SendString(T(c, "session_error"))
 	}
 
 	state, err := api.RandomURLToken(24)
 	if err != nil {
-		return c.Status(500).SendString("Failed to generate state")
+		return c.Status(500).SendString(T(c, "failed_to_generate_state"))
 	}
 	sess.Set("oauth_state", state)
 
@@ -33,14 +33,14 @@ func (h *AuthHandler) HandleOAuthLogin(c *fiber.Ctx) error {
 	if h.config.OAuth2.UsePKCE {
 		verifier, err := api.RandomURLToken(48)
 		if err != nil {
-			return c.Status(500).SendString("Failed to generate PKCE verifier")
+			return c.Status(500).SendString(T(c, "failed_to_generate_pkce_verifier"))
 		}
 		sess.Set("oauth_verifier", verifier)
 		challenge = api.PKCEChallenge(verifier)
 	}
 
 	if err := sess.Save(); err != nil {
-		return c.Status(500).SendString("Failed to save session")
+		return c.Status(500).SendString(T(c, "failed_to_save_session"))
 	}
 
 	return c.Redirect(api.BuildAuthURL(h.config.OAuth2, state, challenge))
@@ -51,39 +51,39 @@ func (h *AuthHandler) HandleOAuthLogin(c *fiber.Ctx) error {
 // IMAP server, and establishes the session.
 func (h *AuthHandler) HandleOAuthCallback(c *fiber.Ctx) error {
 	if !h.config.OAuth2.Enabled {
-		return c.Status(404).SendString("OAuth2 is not enabled")
+		return c.Status(404).SendString(T(c, "oauth2_not_enabled"))
 	}
 
 	sess, err := h.store.Get(c)
 	if err != nil {
-		return c.Status(500).SendString("Session error")
+		return c.Status(500).SendString(T(c, "session_error"))
 	}
 
 	if errParam := c.Query("error"); errParam != "" {
-		return h.oauthError(c, fmt.Sprintf("OAuth2 error: %s %s", errParam, c.Query("error_description")))
+		return h.oauthError(c, T(c, "oauth2_error")+" "+errParam+" "+c.Query("error_description"))
 	}
 
 	state := c.Query("state")
 	wantState, _ := sess.Get("oauth_state").(string)
 	if state == "" || state != wantState {
-		return h.oauthError(c, "Invalid OAuth2 state")
+		return h.oauthError(c, T(c, "invalid_oauth2_state"))
 	}
 
 	code := c.Query("code")
 	if code == "" {
-		return h.oauthError(c, "Missing authorization code")
+		return h.oauthError(c, T(c, "missing_authorization_code"))
 	}
 
 	verifier, _ := sess.Get("oauth_verifier").(string)
 
 	tok, err := api.ExchangeCode(h.config.OAuth2, code, verifier)
 	if err != nil {
-		return h.oauthError(c, "Token exchange failed: "+err.Error())
+		return h.oauthError(c, T(c, "token_exchange_failed")+": "+err.Error())
 	}
 
 	email, err := api.EmailFromToken(h.config.OAuth2, tok)
 	if err != nil {
-		return h.oauthError(c, err.Error())
+		return h.oauthError(c, T(c, "oauth2_error")+": "+err.Error())
 	}
 
 	username := email
@@ -100,18 +100,18 @@ func (h *AuthHandler) HandleOAuthCallback(c *fiber.Ctx) error {
 		h.config.OAuth2.Mechanism,
 	)
 	if err != nil {
-		return h.oauthError(c, "Mail server rejected the OAuth2 token: "+err.Error())
+		return h.oauthError(c, T(c, "mail_server_rejected")+": "+err.Error())
 	}
 	defer client.Close()
 
 	encToken, err := api.EncryptJSON(tok, h.config.Encryption.Key)
 	if err != nil {
-		return h.oauthError(c, "Failed to secure token")
+		return h.oauthError(c, T(c, "failed_to_secure_token"))
 	}
 
 	jwtToken, err := api.GenerateToken(username, email, h.config.JWT.Secret)
 	if err != nil {
-		return h.oauthError(c, "Failed to create authentication token")
+		return h.oauthError(c, T(c, "failed_to_create_authentication_token"))
 	}
 
 	sess.Delete("oauth_state")
@@ -125,7 +125,7 @@ func (h *AuthHandler) HandleOAuthCallback(c *fiber.Ctx) error {
 	sess.SetExpiry(24 * 60 * 60 * time.Second)
 
 	if err := sess.Save(); err != nil {
-		return h.oauthError(c, "Failed to create session")
+		return h.oauthError(c, T(c, "failed_to_create_session"))
 	}
 
 	userCacheFolder := filepath.Join(h.config.Cache.Folder, api.SanitizeUsername(username))
@@ -140,7 +140,7 @@ func (h *AuthHandler) HandleOAuthCallback(c *fiber.Ctx) error {
 
 // oauthError renders the login page with an error, keeping the OAuth2 button.
 func (h *AuthHandler) oauthError(c *fiber.Ctx, msg string) error {
-	return c.Status(401).Render("login", fiber.Map{
+	return Render(c.Status(401), "login", fiber.Map{
 		"Error":         msg,
 		"OAuth2Enabled": h.config.OAuth2.Enabled,
 	})

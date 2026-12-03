@@ -355,6 +355,12 @@ type Config struct {
 	Accounts      AccountsConfig        `toml:"accounts"`
 	Demo          DemoConfig            `toml:"demo"`
 	RateLimit     RateLimitConfig       `toml:"rate_limit"`
+	I18N          I18NConfig            `toml:"i18n"`
+}
+
+type I18NConfig struct {
+	DefaultLang string   `toml:"default_lang"`
+	Supported   []string `toml:"supported"`
 }
 
 func LoadConfig(filepath string) (*Config, error) {
@@ -376,6 +382,9 @@ func LoadConfig(filepath string) (*Config, error) {
 	// Set default values
 	config.SMTP.Port = 587 // Default to STARTTLS port
 	config.SMTP.UseSTARTTLS = true
+
+	config.I18N.DefaultLang = "en"
+	config.I18N.Supported = []string{"en", "zh-CN"}
 
 	// IMAP defaults to implicit TLS (imaps). Because defaults are applied BEFORE
 	// the TOML decode below, an explicit `tls = false` in the config overrides

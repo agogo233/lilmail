@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"lilmail/config"
 	"lilmail/handlers/api"
+	"lilmail/i18n"
 	"lilmail/models"
 	"log"
 	"strconv"
@@ -97,11 +98,11 @@ func (h *CalendarHandler) HandleCalendarMonth(c *fiber.Ctx) error {
 		nextYear++
 	}
 
-	return c.Render("calendar", fiber.Map{
-		"Title":     fmt.Sprintf("%s %d", month.String(), year),
+	return Render(c, "calendar", fiber.Map{
+		"Title":     i18n.MonthName(Lang(c), month) + " " + fmt.Sprintf("%d", year),
 		"Year":      year,
 		"Month":     int(month),
-		"MonthName": month.String(),
+		"MonthName": i18n.MonthName(Lang(c), month),
 		"Grid":      grid,
 		"Today":     now,
 		"PrevYear":  prevYear,
@@ -153,8 +154,8 @@ func (h *CalendarHandler) HandleCalendarWeek(c *fiber.Ctx) error {
 	prevMonday := monday.AddDate(0, 0, -7)
 	nextMonday := monday.AddDate(0, 0, 7)
 
-	return c.Render("calendar-week", fiber.Map{
-		"Title":    fmt.Sprintf("Week of %s", monday.Format("Jan 2, 2006")),
+	return Render(c, "calendar-week", fiber.Map{
+		"Title":    T(c, "week_of", i18n.FormatDateOnly(Lang(c), monday)),
 		"Monday":   monday,
 		"Days":     days,
 		"PrevWeek": prevMonday.Format("2006-01-02"),
@@ -167,7 +168,7 @@ func (h *CalendarHandler) HandleCalendarWeek(c *fiber.Ctx) error {
 func (h *CalendarHandler) HandleEventDetail(c *fiber.Ctx) error {
 	uid := c.Params("uid")
 	if uid == "" {
-		return c.Status(400).SendString("event UID required")
+		return c.Status(400).SendString(T(c, "event_uid_required"))
 	}
 
 	// We can't query a single event by UID without a REPORT; for now, search
@@ -179,31 +180,31 @@ func (h *CalendarHandler) HandleEventDetail(c *fiber.Ctx) error {
 
 	client, err := h.caldavClient(c)
 	if err != nil {
-		return c.Status(500).SendString("calendar not available")
+		return c.Status(500).SendString(T(c, "calendar_not_available_status"))
 	}
 
 	ctx := context.Background()
 	events, err := client.ListEvents(ctx, start, end)
 	if err != nil {
-		return c.Status(500).SendString("failed to list events")
+		return c.Status(500).SendString(T(c, "failed_to_list_events"))
 	}
 
 	for _, ev := range events {
 		if ev.UID == uid {
-			return c.Render("partials/calendar-event", fiber.Map{
+			return Render(c, "partials/calendar-event", fiber.Map{
 				"Event": ev,
 			}, "") // no layout — HTMX partial
 		}
 	}
 
-	return c.Status(404).SendString("event not found")
+	return c.Status(404).SendString(T(c, "event_not_found"))
 }
 
 // HandleCreateEvent processes the create-event form POST and redirects back.
 func (h *CalendarHandler) HandleCreateEvent(c *fiber.Ctx) error {
 	summary := c.FormValue("summary")
 	if summary == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "summary is required"})
+		return c.Status(400).JSON(fiber.Map{"error": T(c, "summary_required")})
 	}
 
 	startStr := c.FormValue("start") // "2006-01-02T15:04"
@@ -243,13 +244,13 @@ func (h *CalendarHandler) HandleCreateEvent(c *fiber.Ctx) error {
 
 	client, err := h.caldavClient(c)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "calendar not available: " + err.Error()})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "calendar_not_available_status") + ": " + err.Error()})
 	}
 
 	ctx := context.Background()
 	if err := client.CreateEvent(ctx, ev); err != nil {
 		log.Printf("calendar: create event error: %v", err)
-		return c.Status(500).JSON(fiber.Map{"error": "failed to create event: " + err.Error()})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_create_event") + ": " + err.Error()})
 	}
 
 	// Redirect to month view after successful creation.
@@ -265,7 +266,7 @@ func (h *CalendarHandler) HandleRSVP(c *fiber.Ctx) error {
 	organizer := c.FormValue("organizer") // MAILTO: of the organiser
 
 	if uid == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "uid is required"})
+		return c.Status(400).JSON(fiber.Map{"error": T(c, "uid_required")})
 	}
 
 	partstat := map[string]string{
@@ -274,17 +275,17 @@ func (h *CalendarHandler) HandleRSVP(c *fiber.Ctx) error {
 		"tentative": "TENTATIVE",
 	}[status]
 	if partstat == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "status must be accepted, declined, or tentative"})
+		return c.Status(400).JSON(fiber.Map{"error": T(c, "status_invalid")})
 	}
 
 	// Derive attendee email from session.
 	sess, err := h.store.Get(c)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "session error"})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "session_error")})
 	}
 	attendeeEmail, _ := sess.Get("email").(string)
 	if attendeeEmail == "" {
-		return c.Status(401).JSON(fiber.Map{"error": "not authenticated"})
+		return c.Status(401).JSON(fiber.Map{"error": T(c, "not_authenticated")})
 	}
 
 	// Build a minimal METHOD:REPLY iCalendar payload.
@@ -320,13 +321,13 @@ func (h *CalendarHandler) HandleRSVP(c *fiber.Ctx) error {
 	smtpClient, err := h.auth.CreateSMTPClient(c)
 	if err != nil {
 		log.Printf("calendar: RSVP smtp client: %v", err)
-		return c.Status(500).JSON(fiber.Map{"error": "failed to connect to mail server"})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_connect_to_mail_server")})
 	}
 
 	opts := &api.MailOptions{}
 	if err := smtpClient.SendMail(to, subject, ics, opts); err != nil {
 		log.Printf("calendar: RSVP send: %v", err)
-		return c.Status(500).JSON(fiber.Map{"error": "failed to send RSVP: " + err.Error()})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_send_rsvp") + ": " + err.Error()})
 	}
 
 	label := map[string]string{

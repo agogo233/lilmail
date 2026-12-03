@@ -65,8 +65,8 @@ function tryParseJSON(raw) {
             // ReferenceError, which this branch is reached precisely when the
             // API is absent (see the fallback call to startSSE() below).
             if (notificationSupported && Notification.permission === 'granted') {
-                new Notification('New mail from ' + (parsed.from || 'unknown'), {
-                    body: parsed.subject || '(no subject)',
+                new Notification(window.t('new_mail_from', 'New mail from {{.}}').replace('{{.}}', parsed.from || window.t('unknown','unknown')), {
+                    body: parsed.subject || window.t('no_subject', '(no subject)'),
                     icon: '/assets/icon.png'
                 });
             }

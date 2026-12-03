@@ -213,3 +213,16 @@ use_pkce = true           # PKCE (S256); recommended
 # [accounts]
 # enabled    = false          # master switch; default false
 # store_file = "accounts.db"  # bbolt database for encrypted extra-account creds
+
+# ---------------------------------------------------------------------------
+# i18n
+# ---------------------------------------------------------------------------
+# UI language. Defaults are English source + optional Simplified Chinese.
+# Users can also pick a language on the login page / top bar, or per request
+# with ?lang=zh-CN; the choice is remembered in a cookie. Unknown values fall
+# back to English. Machine APIs (/v1, /api/ai, /api/push, ...) are not
+# translated; only the web UI is. Email contents and protocol fields are not
+# translated.
+[i18n]
+default_lang = "en"           # one of supported; default "en"
+supported    = ["en", "zh-CN"] # only zh-CN is provided; en is source + fallback

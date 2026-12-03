@@ -1,10 +1,13 @@
 <div class="login-page" x-data="{ loading: false }" @submit.prevent="loading = true; $event.target.submit()">
     <div class="login-card">
-        <!-- Logo -->
         <div class="login-logo">
             <img src="/assets/lilmail-favicon.svg" alt="" class="login-logo-img" aria-hidden="true">
             <span class="login-logo-word">lilmail</span>
         </div>
+
+        <p class="form-hint" style="margin:0 0 12px; text-align:right;">
+            <a href="/lang?code={{if eq .Lang "zh-CN"}}en{{else}}zh-CN{{end}}">{{if eq .Lang "zh-CN"}}English{{else}}简体中文{{end}}</a>
+        </p>
 
         {{if .Error}}
         <div class="alert alert--error">
@@ -18,7 +21,7 @@
 
         <form action="/login" method="POST">
             <div class="form-group">
-                <label for="email" class="form-label">Email address</label>
+                <label for="email" class="form-label">{{.T "email_address"}}</label>
                 <input id="email" name="email" type="email" autocomplete="email" required
                        value="{{.Email}}"
                        placeholder="you@example.com"
@@ -27,7 +30,7 @@
             </div>
 
             <div class="form-group">
-                <label for="password" class="form-label">Password</label>
+                <label for="password" class="form-label">{{.T "password"}}</label>
                 <input id="password" name="password" type="password" autocomplete="current-password" required
                        placeholder="••••••••"
                        class="form-input"
@@ -37,7 +40,7 @@
             <div class="form-group" style="margin-bottom: 18px;">
                 <label class="form-check">
                     <input id="remember_me" name="remember_me" type="checkbox">
-                    Remember me for 30 days
+                    {{.T "remember_me_for_30_days"}}
                 </label>
             </div>
 
@@ -46,22 +49,21 @@
                     <circle style="opacity:.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                     <path style="opacity:.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
                 </svg>
-                <span x-text="loading ? 'Signing in…' : 'Sign in'">Sign in</span>
+                <span x-text="loading ? '{{.T "signing_in"}}' : '{{.T "sign_in"}}'">{{.T "sign_in"}}</span>
             </button>
         </form>
 
         {{if .OAuth2Enabled}}
-        <div class="divider">or</div>
-        <a href="/auth/oauth/login" class="btn-secondary">Continue with OAuth2</a>
+        <div class="divider">{{.T "or"}}</div>
+        <a href="/auth/oauth/login" class="btn-secondary">{{.T "continue_with_oauth2"}}</a>
         {{end}}
 
-        <p class="form-hint">Requires IMAP server credentials</p>
+        <p class="form-hint">{{.T "requires_imap_server_credentials"}}</p>
         <p class="form-hint">
-            <a href="/licenses.txt" target="_blank" rel="noopener">Open-source licences</a>
+            <a href="/licenses.txt" target="_blank" rel="noopener">{{.T "open_source_licences"}}</a>
         </p>
     </div>
 
-    <!-- Loading overlay -->
     <div class="loading-overlay" x-show="loading" x-cloak style="display:none">
         <div class="spinner-ring"></div>
     </div>

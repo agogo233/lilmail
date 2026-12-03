@@ -345,8 +345,8 @@ func (h *AccountsHandler) HandleSettings(c *fiber.Ctx) error {
 	sess, _ := h.store.Get(c)
 	token, _ := sess.Get("token").(string)
 
-	return c.Render("settings", fiber.Map{
-		"Title":           "Settings",
+	return Render(c, "settings", fiber.Map{
+		"Title":           T(c, "settings"),
 		"Username":        owner,
 		"Email":           email,
 		"Token":           token,

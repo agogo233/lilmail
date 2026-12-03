@@ -14,6 +14,19 @@
 const LILMAIL_ORIGIN = self.location.origin;
 
 /**
+ * @param {string} key
+ * @param {string} [fallback]
+ * @returns {string}
+ */
+function t(key, fallback) {
+    const scope = /** @type {{ __LILMAIL_I18N?: Record<string, string> }} */ (self);
+    const m = scope.__LILMAIL_I18N || {};
+    const v = m[key];
+    if (v !== undefined && v !== null && v !== '') { return v; }
+    return fallback !== undefined ? fallback : key;
+}
+
+/**
  * @typedef {Object} PushPayload
  * @property {string} [from]
  * @property {string} [subject]
@@ -54,7 +67,7 @@ function isUrlBag(v) {
 
 addEventListener('push', function (event) {
     /** @type {PushPayload} */
-    let data = { from: 'Unknown sender', subject: '(no subject)', tag: 'newmail' };
+    let data = { from: t('unknown_sender', 'Unknown sender'), subject: t('no_subject', '(no subject)'), tag: 'newmail' };
     if (event.data) {
         try {
             /** @type {unknown} */
@@ -65,9 +78,9 @@ addEventListener('push', function (event) {
         }
     }
 
-    const title = 'New mail from ' + (data.from || 'unknown');
+    const title = t('new_mail_from', 'New mail from {{.}}').replace('{{.}}', data.from || t('unknown', 'unknown'));
     const options = {
-        body: data.subject || '(no subject)',
+        body: data.subject || t('no_subject', '(no subject)'),
         icon: '/assets/icon.png',
         badge: '/assets/icon.png',
         tag: data.tag || 'newmail',          // collapse multiple notifications
@@ -160,7 +173,7 @@ addEventListener('pushsubscriptionchange', function (event) {
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (!isVapidPublicKeyResponse(data)) {
-                    throw new Error('Malformed VAPID public key response');
+                    throw new Error(t('malformed_vapid', 'Malformed VAPID public key response'));
                 }
                 return {
                     userVisibleOnly: true,

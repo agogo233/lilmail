@@ -113,7 +113,7 @@ func (h *EmailHandler) HandleInbox(c *fiber.Ctx) error {
 	userCacheFolder := filepath.Join(h.config.Cache.Folder, api.SanitizeUsername(userStr))
 	var folders []*api.MailboxInfo
 	if err := utils.LoadCache(filepath.Join(userCacheFolder, "folders.json"), &folders); err != nil {
-		return c.Status(500).SendString("Error loading folders")
+		return c.Status(500).SendString(T(c, "error_loading_folders"))
 	}
 
 	// Get JWT token for API requests
@@ -135,7 +135,7 @@ func (h *EmailHandler) HandleInbox(c *fiber.Ctx) error {
 	// Get primary IMAP client — needed in all cases.
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).SendString("Error connecting to email server")
+		return c.Status(500).SendString(T(c, "error_connecting_to_email_server"))
 	}
 	defer client.Close()
 
@@ -156,7 +156,7 @@ func (h *EmailHandler) HandleInbox(c *fiber.Ctx) error {
 		// Single-account path — unchanged behaviour.
 		emails, err = client.FetchMessages("INBOX", 50)
 		if err != nil {
-			return c.Status(500).SendString("Error fetching emails")
+			return c.Status(500).SendString(T(c, "error_fetching_emails"))
 		}
 	}
 
@@ -168,7 +168,7 @@ func (h *EmailHandler) HandleInbox(c *fiber.Ctx) error {
 	}
 	threads := h.buildThreads(userStr, threadKey, emails)
 
-	return c.Render("inbox", fiber.Map{
+	return Render(c, "inbox", fiber.Map{
 		"Username":         userStr,
 		"Email":            sessionEmail,
 		"Folders":          folders,
@@ -203,20 +203,20 @@ func (h *EmailHandler) HandleFolder(c *fiber.Ctx) error {
 	userCacheFolder := filepath.Join(h.config.Cache.Folder, api.SanitizeUsername(userStr))
 	var folders []*api.MailboxInfo
 	if err := utils.LoadCache(filepath.Join(userCacheFolder, "folders.json"), &folders); err != nil {
-		return c.Status(500).SendString("Error loading folders")
+		return c.Status(500).SendString(T(c, "error_loading_folders"))
 	}
 
 	// Get IMAP client
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).SendString("Error connecting to email server")
+		return c.Status(500).SendString(T(c, "error_connecting_to_email_server"))
 	}
 	defer client.Close()
 
 	// Fetch folder emails
 	emails, err := client.FetchMessages(folderName, 50)
 	if err != nil {
-		return c.Status(500).SendString("Error fetching emails")
+		return c.Status(500).SendString(T(c, "error_fetching_emails"))
 	}
 
 	// Get JWT token for API requests
@@ -228,7 +228,7 @@ func (h *EmailHandler) HandleFolder(c *fiber.Ctx) error {
 	// Build JWZ threads using the shared bbolt store.
 	threads := h.buildThreads(userStr, folderName, emails)
 
-	return c.Render("inbox", fiber.Map{
+	return Render(c, "inbox", fiber.Map{
 		"Username":      userStr,
 		"Folders":       folders,
 		"Emails":        emails,
@@ -245,7 +245,7 @@ func (h *EmailHandler) HandleEmailView(c *fiber.Ctx) error {
 	// Validate Authorization header
 	token := c.Get("Authorization")
 	if token == "" || len(token) < 8 || token[:7] != "Bearer " {
-		return c.Status(401).SendString("Unauthorized")
+		return c.Status(401).SendString(T(c, "unauthorized"))
 	}
 
 	// Get folder and email ID
@@ -259,7 +259,7 @@ func (h *EmailHandler) HandleEmailView(c *fiber.Ctx) error {
 
 	emailID := c.Params("id")
 	if emailID == "" {
-		return c.Status(400).SendString("Email ID required")
+		return c.Status(400).SendString(T(c, "email_id_required"))
 	}
 
 	// Unified mode: X-Account-Email tells us which account this message belongs to.
@@ -297,7 +297,7 @@ func (h *EmailHandler) HandleEmailView(c *fiber.Ctx) error {
 
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{
-			"error": "Error connecting to email server",
+			"error": T(c, "error_connecting_to_email_server"),
 		})
 	}
 	defer client.Close()
@@ -307,7 +307,7 @@ func (h *EmailHandler) HandleEmailView(c *fiber.Ctx) error {
 	if err != nil {
 		log.Printf("Error fetching email %s from folder %s: %v", emailID, folderName, err)
 		return c.Status(500).JSON(fiber.Map{
-			"error": fmt.Sprintf("Error fetching email: %v", err),
+			"error": T(c, "error_fetching_email") + ": " + err.Error(),
 		})
 	}
 	// Detect Drafts folder so the template can show "Edit Draft" instead of Reply/Forward.
@@ -345,7 +345,7 @@ func (h *EmailHandler) HandleEmailView(c *fiber.Ctx) error {
 	editableHTML := editableDraftHTML(email.HTML)
 
 	// Important: Set empty layout and only render the partial
-	return c.Render("partials/email-viewer", fiber.Map{
+	return Render(c, "partials/email-viewer", fiber.Map{
 		"Email":         email,
 		"EmailHTML":     preparedHTML,
 		"EditableHTML":  editableHTML,
@@ -363,12 +363,12 @@ func (h *EmailHandler) HandleEmailView(c *fiber.Ctx) error {
 func (h *EmailHandler) HandleAttachment(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if id == "" {
-		return c.Status(400).SendString("Attachment ID required")
+		return c.Status(400).SendString(T(c, "attachment_id_required"))
 	}
 
 	folder, uid, part, err := api.DecodeAttachmentID(id)
 	if err != nil {
-		return c.Status(400).SendString("Invalid attachment ID")
+		return c.Status(400).SendString(T(c, "invalid_attachment_id"))
 	}
 
 	// Enforce a 25 MiB limit on attachment downloads to avoid unbounded memory use.
@@ -396,18 +396,18 @@ func (h *EmailHandler) HandleAttachment(c *fiber.Ctx) error {
 
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).SendString("Error connecting to email server")
+		return c.Status(500).SendString(T(c, "error_connecting_to_email_server"))
 	}
 	defer client.Close()
 
 	content, filename, contentType, err := client.FetchAttachment(folder, uid, part)
 	if err != nil {
 		log.Printf("Error fetching attachment %s/%s/%s: %v", folder, uid, part, err)
-		return c.Status(500).SendString("Error fetching attachment")
+		return c.Status(500).SendString(T(c, "error_fetching_attachment"))
 	}
 
 	if len(content) > maxAttachmentBytes {
-		return c.Status(413).SendString("Attachment exceeds maximum allowed size")
+		return c.Status(413).SendString(T(c, "attachment_too_large"))
 	}
 
 	// Best-effort populate the cache (within the size cap). Failures are logged
@@ -430,13 +430,13 @@ func (h *EmailHandler) HandleDeleteEmail(c *fiber.Ctx) error {
 	// Validate Authorization header
 	token := c.Get("Authorization")
 	if token == "" || len(token) < 8 || token[:7] != "Bearer " {
-		return c.Status(401).SendString("Unauthorized")
+		return c.Status(401).SendString(T(c, "unauthorized"))
 	}
 
 	// Validate JWT token
 	_, err := api.ValidateToken(token[7:], h.config.JWT.Secret)
 	if err != nil {
-		return c.Status(401).SendString("Invalid token")
+		return c.Status(401).SendString(T(c, "invalid_token"))
 	}
 
 	// Get folder and email ID
@@ -450,14 +450,14 @@ func (h *EmailHandler) HandleDeleteEmail(c *fiber.Ctx) error {
 
 	emailID := c.Params("id")
 	if emailID == "" {
-		return c.Status(400).SendString("Email ID required")
+		return c.Status(400).SendString(T(c, "email_id_required"))
 	}
 
 	// Get IMAP client
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{
-			"error": "Error connecting to email server",
+			"error": T(c, "error_connecting_to_email_server"),
 		})
 	}
 	defer client.Close()
@@ -466,7 +466,7 @@ func (h *EmailHandler) HandleDeleteEmail(c *fiber.Ctx) error {
 	err = client.DeleteMessage(folderName, emailID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{
-			"error": fmt.Sprintf("Error deleting email: %v", err),
+			"error": T(c, "error_deleting_email") + ": " + err.Error(),
 		})
 	}
 
@@ -482,14 +482,14 @@ func (h *EmailHandler) HandleFolderEmails(c *fiber.Ctx) error {
 	folderName, err := url.QueryUnescape(c.Params("name"))
 	if err != nil || folderName == "" {
 		return c.Status(400).JSON(fiber.Map{
-			"error": "Invalid folder name",
+			"error": T(c, "invalid_folder_name"),
 		})
 	}
 
 	username := c.Locals("username")
 	if username == nil {
 		return c.Status(401).JSON(fiber.Map{
-			"error": "Unauthorized",
+			"error": T(c, "unauthorized"),
 		})
 	}
 	userStr, _ := username.(string)
@@ -499,7 +499,7 @@ func (h *EmailHandler) HandleFolderEmails(c *fiber.Ctx) error {
 	token, err := api.GetSessionToken(c, h.store)
 	if err != nil {
 		return c.Status(401).JSON(fiber.Map{
-			"error": "Invalid session",
+			"error": T(c, "invalid_session"),
 		})
 	}
 
@@ -514,7 +514,7 @@ func (h *EmailHandler) HandleFolderEmails(c *fiber.Ctx) error {
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{
-			"error": "Error connecting to email server",
+			"error": T(c, "error_connecting_to_email_server"),
 		})
 	}
 	defer client.Close()
@@ -535,7 +535,7 @@ func (h *EmailHandler) HandleFolderEmails(c *fiber.Ctx) error {
 		emails, err = client.FetchMessages(folderName, 50)
 		if err != nil {
 			return c.Status(500).JSON(fiber.Map{
-				"error": fmt.Sprintf("Error fetching emails: %v", err),
+				"error": T(c, "error_fetching_emails") + ": " + err.Error(),
 			})
 		}
 	}
@@ -546,7 +546,7 @@ func (h *EmailHandler) HandleFolderEmails(c *fiber.Ctx) error {
 	}
 	threads := h.buildThreads(userStr, threadKey, emails)
 
-	return c.Render("partials/email-list", fiber.Map{
+	return Render(c, "partials/email-list", fiber.Map{
 		"Emails":           emails,
 		"Threads":          threads,
 		"CurrentFolder":    folderName,
@@ -574,7 +574,7 @@ func (h *EmailHandler) HandleComposeEmail(c *fiber.Ctx) error {
 
 	if to == "" || subject == "" || (plainBody == "" && htmlBody == "") {
 		return c.Status(400).JSON(fiber.Map{
-			"error": "To, subject and body are required",
+			"error": T(c, "to_subject_body_required"),
 		})
 	}
 
@@ -646,7 +646,7 @@ func (h *EmailHandler) HandleComposeEmail(c *fiber.Ctx) error {
 	if err != nil {
 		log.Printf("compose: build MIME message: %v", err)
 		return c.Status(500).JSON(fiber.Map{
-			"error": fmt.Sprintf("Failed to build message: %v", err),
+			"error": T(c, "failed_to_build_message") + ": " + err.Error(),
 		})
 	}
 
@@ -687,14 +687,14 @@ func (h *EmailHandler) HandleComposeEmail(c *fiber.Ctx) error {
 	if err != nil {
 		log.Printf("SMTP client creation error: %v", err)
 		return c.Status(500).JSON(fiber.Map{
-			"error": "Failed to connect to email server",
+			"error": T(c, "error_connecting_to_email_server"),
 		})
 	}
 
 	if err = smtpClient.SendRawMessage(allRcpts, rawMessage); err != nil {
 		log.Printf("Email sending error: %v", err)
 		return c.Status(500).JSON(fiber.Map{
-			"error": fmt.Sprintf("Failed to send email: %v", err),
+			"error": T(c, "failed_to_send_email") + ": " + err.Error(),
 		})
 	}
 
@@ -771,7 +771,7 @@ func (h *EmailHandler) HandleSaveDraft(c *fiber.Ctx) error {
 	oldUID := c.FormValue("draft_uid")
 
 	if subject == "" && plainBody == "" && htmlBody == "" && to == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "Draft is empty"})
+		return c.Status(400).JSON(fiber.Map{"error": T(c, "draft_is_empty")})
 	}
 
 	if plainBody == "" && htmlBody != "" {
@@ -801,7 +801,7 @@ func (h *EmailHandler) HandleSaveDraft(c *fiber.Ctx) error {
 
 	imapClient, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "Failed to connect to mail server"})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_connect_to_mail_server")})
 	}
 	defer imapClient.Close()
 
@@ -813,7 +813,7 @@ func (h *EmailHandler) HandleSaveDraft(c *fiber.Ctx) error {
 	}
 
 	if err := imapClient.SaveDraft(rawMessage); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": fmt.Sprintf("Failed to save draft: %v", err)})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_save_draft") + ": " + err.Error()})
 	}
 
 	return c.JSON(fiber.Map{"success": true, "message": "Draft saved"})
@@ -826,28 +826,28 @@ func (h *EmailHandler) HandleListDrafts(c *fiber.Ctx) error {
 
 	token, err := api.GetSessionToken(c, h.store)
 	if err != nil {
-		return c.Status(401).JSON(fiber.Map{"error": "Invalid session"})
+		return c.Status(401).JSON(fiber.Map{"error": T(c, "invalid_session")})
 	}
 
 	imapClient, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "Failed to connect to mail server"})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_connect_to_mail_server")})
 	}
 	defer imapClient.Close()
 
 	draftsFolder, err := imapClient.DiscoverDraftsFolder()
 	if err != nil {
-		return c.Status(404).JSON(fiber.Map{"error": "No Drafts folder found"})
+		return c.Status(404).JSON(fiber.Map{"error": T(c, "no_drafts_folder_found")})
 	}
 
 	emails, err := imapClient.FetchMessages(draftsFolder, 50)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": fmt.Sprintf("Failed to fetch drafts: %v", err)})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_fetch_drafts") + ": " + err.Error()})
 	}
 
 	threads := h.buildThreads(username, draftsFolder, emails)
 
-	return c.Render("partials/email-list", fiber.Map{
+	return Render(c, "partials/email-list", fiber.Map{
 		"Emails":        emails,
 		"Threads":       threads,
 		"CurrentFolder": draftsFolder,
@@ -954,7 +954,7 @@ func stripHTMLForPlain(html string) string {
 func (h *EmailHandler) HandleMarkUnread(c *fiber.Ctx) error {
 	emailID := c.Params("id")
 	if emailID == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "Email ID required"})
+		return c.Status(400).JSON(fiber.Map{"error": T(c, "email_id_required")})
 	}
 
 	folderName := c.Get("X-Folder")
@@ -967,14 +967,14 @@ func (h *EmailHandler) HandleMarkUnread(c *fiber.Ctx) error {
 
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "Error connecting to email server"})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "error_connecting_to_email_server")})
 	}
 	defer client.Close()
 
 	// Remove \Seen flag to mark the message as unread.
 	if err := client.SetMessageFlag(folderName, emailID, `\Seen`, false); err != nil {
 		log.Printf("HandleMarkUnread: %v", err)
-		return c.Status(500).JSON(fiber.Map{"error": fmt.Sprintf("Failed to mark unread: %v", err)})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "failed_to_mark_unread") + ": " + err.Error()})
 	}
 
 	return c.JSON(fiber.Map{"success": true, "message": "Marked as unread"})
@@ -986,7 +986,7 @@ func (h *EmailHandler) HandleMarkUnread(c *fiber.Ctx) error {
 func (h *EmailHandler) HandleSearch(c *fiber.Ctx) error {
 	query := strings.TrimSpace(c.Query("q"))
 	if query == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "q parameter required"})
+		return c.Status(400).JSON(fiber.Map{"error": T(c, "q_parameter_required")})
 	}
 
 	folderName := c.Query("folder")
@@ -1002,24 +1002,24 @@ func (h *EmailHandler) HandleSearch(c *fiber.Ctx) error {
 
 	token, err := api.GetSessionToken(c, h.store)
 	if err != nil {
-		return c.Status(401).JSON(fiber.Map{"error": "Invalid session"})
+		return c.Status(401).JSON(fiber.Map{"error": T(c, "invalid_session")})
 	}
 
 	client, err := h.auth.CreateIMAPClient(c)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "Error connecting to email server"})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "error_connecting_to_email_server")})
 	}
 	defer client.Close()
 
 	emails, err := client.SearchMessages(folderName, query, 50)
 	if err != nil {
 		log.Printf("HandleSearch: %v", err)
-		return c.Status(500).JSON(fiber.Map{"error": fmt.Sprintf("Search failed: %v", err)})
+		return c.Status(500).JSON(fiber.Map{"error": T(c, "search_failed") + ": " + err.Error()})
 	}
 
 	threads := h.buildThreads(userStr, folderName+":search:"+query, emails)
 
-	return c.Render("partials/email-list", fiber.Map{
+	return Render(c, "partials/email-list", fiber.Map{
 		"Emails":        emails,
 		"Threads":       threads,
 		"CurrentFolder": folderName,

@@ -7,7 +7,7 @@
         <!-- Subject row -->
         <div class="email-view__subject-row">
             <h1 class="email-view__subject">{{.Email.Subject}}</h1>
-            <button @click="showEmailViewer = false" class="email-view__close-btn">
+            <button @click="showEmailViewer = false" class="email-view__close-btn" title="{{$.T "close"}}" aria-label="{{$.T "close"}}">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
@@ -27,12 +27,12 @@
                         <span class="email-view__from-addr">&lt;{{.Email.From}}&gt;</span>
                         {{end}}
                     </div>
-                    <span class="email-view__date">{{formatDate .Email.Date}}</span>
+                    <span class="email-view__date">{{formatDate .Email.Date .Lang}}</span>
                 </div>
                 <div class="email-view__to">
-                    To: <em>{{.Email.To}}</em>
+                    {{$.T "to"}}: <em>{{.Email.To}}</em>
                     {{with .Email.Cc}}
-                    &nbsp;·&nbsp; CC: <em>{{.}}</em>
+                    &nbsp;·&nbsp; {{$.T "cc"}}: <em>{{.}}</em>
                     {{end}}
                 </div>
             </div>
@@ -43,7 +43,7 @@
              data-from="{{.Email.From}}"
              data-fromname="{{if .Email.FromName}}{{.Email.FromName}}{{else}}{{.Email.From}}{{end}}"
              data-subject="{{.Email.Subject}}"
-             data-date="{{formatDate .Email.Date}}"
+             data-date="{{.Email.Date.Format "2006-01-02 15:04"}}"
              data-body="{{.Email.Body}}"
              data-html="{{.EditableHTML}}"
              data-messageid="{{.Email.MessageID}}"
@@ -73,11 +73,9 @@
                          if (irt) irt.value = inReplyTo || '';
                          if (rfr) rfr.value = refs || '';
                          if (du) du.value = draftUID || '';
-                         // If HTML body: switch to rich mode.
                          if (htmlBody) {
                              const ed = document.getElementById('compose-rich-body');
                              if (ed) ed.innerHTML = htmlBody;
-                             // Trigger Alpine richMode toggle.
                              const cmp = Alpine.$data(document.getElementById('compose-form').closest('[x-data]'));
                              if (cmp) cmp.richMode = true;
                          }
@@ -89,17 +87,15 @@
                  }
              }">
             {{if .IsDrafts}}
-            <!-- Edit Draft button — only shown when viewing a draft (wired) -->
-            <button class="rt-btn rt-btn--primary" data-action="reply" @click="restoreDraft()" title="Edit draft (r)">
+            <button class="rt-btn rt-btn--primary" data-action="reply" @click="restoreDraft()" title="{{$.T "edit_draft"}}">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                 </svg>
-                <span class="rt-btn__label">Edit Draft</span>
+                <span class="rt-btn__label">{{$.T "edit_draft"}}</span>
             </button>
             {{else}}
-            <!-- Reply (wired) -->
-            <button class="rt-btn rt-btn--primary" data-action="reply" title="Reply (r)"
+            <button class="rt-btn rt-btn--primary" data-action="reply" title="{{$.T "reply"}}"
                     @click="const d = $root.dataset;
                             const mid = d.messageid || '';
                             const existingRefs = d.references || '';
@@ -110,11 +106,10 @@
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
                 </svg>
-                <span class="rt-btn__label">Reply</span>
+                <span class="rt-btn__label">{{$.T "reply"}}</span>
             </button>
 
-            <!-- Reply All (wired: To = from, Cc = original To+Cc) -->
-            <button class="rt-btn" data-action="reply-all" title="Reply all"
+            <button class="rt-btn" data-action="reply-all" title="{{$.T "reply_all"}}"
                     @click="const d = $root.dataset;
                             const mid = d.messageid || '';
                             const existingRefs = d.references || '';
@@ -137,7 +132,6 @@
                                     });
                                 if (cc) {
                                     cc.value = extra.join(', ');
-                                    // Reveal the CC/BCC section so the user sees the recipients.
                                     const wrap = cc.closest('[x-data]');
                                     if (extra.length && wrap && Alpine.$data(wrap)) Alpine.$data(wrap).showCcBcc = true;
                                 }
@@ -145,11 +139,10 @@
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10H5a8 8 0 00-3 6m6-6L4 6m4 4L4 14m11-4h2a8 8 0 018 8v0M15 10l-4-4m4 4l-4 4"/>
                 </svg>
-                <span class="rt-btn__label">Reply All</span>
+                <span class="rt-btn__label">{{$.T "reply_all"}}</span>
             </button>
 
-            <!-- Forward (wired) -->
-            <button class="rt-btn" data-action="forward" title="Forward"
+            <button class="rt-btn" data-action="forward" title="{{$.T "forward"}}"
                     @click="const d = $root.dataset;
                             const att = d.attachments ? '\nAttachments: ' + d.attachments : '';
                             fill('',
@@ -159,23 +152,21 @@
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                 </svg>
-                <span class="rt-btn__label">Forward</span>
+                <span class="rt-btn__label">{{$.T "forward"}}</span>
             </button>
             {{end}}
 
             <span class="rt-sep"></span>
 
-            <!-- Archive (laid out — IMAP move not yet supported by backend) -->
-            <button class="rt-btn" data-action="archive" title="Archive (coming soon)"
-                    @click="$dispatch('show-toast', { type:'info', title:'Archive', message:'Folder moves are not available in this build yet.' })">
+            <button class="rt-btn" data-action="archive" title="{{$.T "archive"}}"
+                    @click="$dispatch('show-toast', { type:'info', title:t('archive','Archive'), message:t('folder_moves_not_available','Folder moves are not available in this build yet.') })">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                 </svg>
-                <span class="rt-btn__label">Archive</span>
+                <span class="rt-btn__label">{{$.T "archive"}}</span>
             </button>
 
-            <!-- Mark unread (wired) -->
-            <button class="rt-btn" data-action="unread" title="Mark as unread (u)"
+            <button class="rt-btn" data-action="unread" title="{{$.T "mark_as_unread"}}"
                     hx-patch="/api/email/{{.Email.ID}}/unread"
                     hx-swap="none"
                     hx-headers='{"X-Folder": "{{.CurrentFolder}}"}'
@@ -183,38 +174,34 @@
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
-                <span class="rt-btn__label">Unread</span>
+                <span class="rt-btn__label">{{$.T "filter_unread"}}</span>
             </button>
 
-            <!-- Flag / Star (visual toggle — local) -->
-            <button class="rt-btn" data-action="flag" title="Flag" x-data="{ on: false }" :class="{ 'is-on': on }" @click="on = !on">
+            <button class="rt-btn" data-action="flag" title="{{$.T "star"}}" x-data="{ on: false }" :class="{ 'is-on': on }" @click="on = !on">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" :fill="on ? 'currentColor' : 'none'">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 2H21l-3 6 3 6h-8.5l-1-2H5a2 2 0 00-2 2z"/>
                 </svg>
-                <span class="rt-btn__label">Flag</span>
+                <span class="rt-btn__label">{{$.T "star"}}</span>
             </button>
 
             <span class="rt-sep"></span>
 
-            <!-- Junk (laid out — IMAP move not yet supported by backend) -->
-            <button class="rt-btn" data-action="junk" title="Mark as junk (coming soon)"
-                    @click="$dispatch('show-toast', { type:'info', title:'Junk', message:'Folder moves are not available in this build yet.' })">
+            <button class="rt-btn" data-action="junk" title="{{$.T "junk"}}"
+                    @click="$dispatch('show-toast', { type:'info', title:t('junk','Junk'), message:t('folder_moves_not_available','Folder moves are not available in this build yet.') })">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c.77 1.333.192 3 1.732 3z"/>
                 </svg>
-                <span class="rt-btn__label">Junk</span>
+                <span class="rt-btn__label">{{$.T "junk"}}</span>
             </button>
 
-            <!-- Print (laid out) -->
-            <button class="rt-btn" data-action="print" title="Print" @click="window.print()">
+            <button class="rt-btn" data-action="print" title="{{$.T "print"}}" @click="window.print()">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
                 </svg>
-                <span class="rt-btn__label">Print</span>
+                <span class="rt-btn__label">{{$.T "print"}}</span>
             </button>
 
-            <!-- Delete (wired) -->
-            <button class="rt-btn rt-btn--danger" data-action="delete" title="Delete (Del)"
+            <button class="rt-btn rt-btn--danger" data-action="delete" title="{{$.T "delete"}}"
                     hx-delete="/api/email/{{.Email.ID}}"
                     hx-swap="none"
                     hx-headers='{"X-Folder": "{{.CurrentFolder}}"}'
@@ -222,7 +209,7 @@
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
-                <span class="rt-btn__label">Delete</span>
+                <span class="rt-btn__label">{{$.T "delete"}}</span>
             </button>
         </div>
     </div>
@@ -239,43 +226,43 @@
                 </svg>
             </div>
             <div class="cal-banner__content">
-                <div class="cal-banner__title">Calendar Invite</div>
-                <div class="cal-banner__sub">This email contains a calendar invitation.</div>
+                <div class="cal-banner__title">{{$.T "calendar_invite"}}</div>
+                <div class="cal-banner__sub">{{$.T "this_email_contains_a_calendar_invitation"}}</div>
                 <div x-show="!rsvpDone" class="cal-banner__actions">
                     <button class="btn-rsvp btn-rsvp--accept"
                             hx-post="/calendar/rsvp"
                             hx-vals='{"status":"accepted","uid":"{{$.Email.ID}}","organizer":"{{$.Email.From}}"}'
                             hx-swap="none"
-                            hx-on::after-request="if(event.detail.successful){rsvpDone=true;rsvpMsg='Accepted'}else{rsvpMsg='Error sending RSVP';rsvpDone=true}">
+                            hx-on::after-request="if(event.detail.successful){rsvpDone=true;rsvpMsg=t('accepted','Accepted')}else{rsvpMsg=t('error_sending_rsvp','Error sending RSVP');rsvpDone=true}">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                         </svg>
-                        Accept
+                        {{$.T "accept"}}
                     </button>
                     <button class="btn-rsvp btn-rsvp--tentative"
                             hx-post="/calendar/rsvp"
                             hx-vals='{"status":"tentative","uid":"{{$.Email.ID}}","organizer":"{{$.Email.From}}"}'
                             hx-swap="none"
-                            hx-on::after-request="if(event.detail.successful){rsvpDone=true;rsvpMsg='Tentative'}else{rsvpMsg='Error sending RSVP';rsvpDone=true}">
+                            hx-on::after-request="if(event.detail.successful){rsvpDone=true;rsvpMsg=t('tentative','Tentative')}else{rsvpMsg=t('error_sending_rsvp','Error sending RSVP');rsvpDone=true}">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                         </svg>
-                        Tentative
+                        {{$.T "tentative"}}
                     </button>
                     <button class="btn-rsvp btn-rsvp--decline"
                             hx-post="/calendar/rsvp"
                             hx-vals='{"status":"declined","uid":"{{$.Email.ID}}","organizer":"{{$.Email.From}}"}'
                             hx-swap="none"
-                            hx-on::after-request="if(event.detail.successful){rsvpDone=true;rsvpMsg='Declined'}else{rsvpMsg='Error sending RSVP';rsvpDone=true}">
+                            hx-on::after-request="if(event.detail.successful){rsvpDone=true;rsvpMsg=t('declined','Declined')}else{rsvpMsg=t('error_sending_rsvp','Error sending RSVP');rsvpDone=true}">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
-                        Decline
+                        {{$.T "decline"}}
                     </button>
                 </div>
                 <div x-show="rsvpDone" x-cloak style="font-size:12px;color:var(--c-accent-text);font-weight:600;">
-                    Response: <span x-text="rsvpMsg"></span>
+                    {{$.T "response"}}: <span x-text="rsvpMsg"></span>
                 </div>
             </div>
             <div class="cal-banner__dl">
@@ -312,14 +299,6 @@
 
     <!-- ===== BODY ===== -->
     {{if .Email.HTML}}
-    <!--
-      HTML mail renders in a sandboxed iframe. The sandbox grants
-      allow-same-origin (so the parent can read contentDocument.body.scrollHeight
-      and auto-size the frame to its natural content height) but deliberately
-      NOT allow-scripts — with scripts disabled the email cannot run JS, so
-      same-origin access is safe. Remote images are blocked server-side and
-      restored on demand via the "Display images" banner.
-    -->
     <div class="email-body"
          x-data="{
             blocked: {{if .HasRemote}}true{{else}}false{{end}},
@@ -365,14 +344,13 @@
          }"
          @resize.window="size()">
 
-        <!-- Remote-image privacy banner -->
         <div class="remote-img-banner" x-show="blocked && !imagesLoaded" x-cloak>
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
             </svg>
-            <span class="remote-img-banner__text">Images in this message are blocked to protect your privacy.</span>
-            <button type="button" class="remote-img-banner__btn" @click="loadImages()">Display images</button>
+            <span class="remote-img-banner__text">{{$.T "images_blocked"}}</span>
+            <button type="button" class="remote-img-banner__btn" @click="loadImages()">{{$.T "display_images"}}</button>
         </div>
 
         <iframe
@@ -380,7 +358,7 @@
             class="email-iframe"
             sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
             srcdoc="{{.EmailHTML}}"
-            title="Email content"
+            title="{{$.T "email_content"}}"
             referrerpolicy="no-referrer"
             @load="onLoad()"
         ></iframe>
