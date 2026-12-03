@@ -70,6 +70,27 @@ var linkifyRe = regexp.MustCompile(
 // introduce an injection vector. Trailing sentence punctuation on URLs is kept
 // out of the link target so "see https://x.com." behaves sensibly. Newlines are
 // preserved by the white-space: pre-wrap CSS on the container.
+func safeLangRedirect(ref, host string) string {
+	if ref == "" {
+		return "/"
+	}
+	if strings.HasPrefix(ref, "/") {
+		if strings.HasPrefix(ref, "//") || strings.HasPrefix(ref, "/\\") || strings.Contains(ref, "\\") || strings.Contains(strings.ToLower(ref), "%5c") {
+			return "/"
+		}
+		return ref
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.Host != host {
+		return "/"
+	}
+	p := u.RequestURI()
+	if p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.Contains(p, "\\") || strings.Contains(strings.ToLower(p), "%5c") {
+		return "/"
+	}
+	return p
+}
+
 func linkifyText(s string) template.HTML {
 	esc := template.HTMLEscapeString(s)
 
